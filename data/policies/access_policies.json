@@ -1,0 +1,34 @@
+{
+  "roles": {
+    "finance_analyst": {
+      "allowed_sources": ["finance", "quarterly_reports", "operations"],
+      "can_query_salary": false,
+      "can_query_executive_comp": false
+    },
+    "finance_manager": {
+      "allowed_sources": ["finance", "quarterly_reports", "operations", "hr_summary"],
+      "can_query_salary": true,
+      "can_query_executive_comp": false
+    },
+    "junior_engineer": {
+      "allowed_sources": ["engineering", "operations"],
+      "can_query_salary": false,
+      "can_query_executive_comp": false
+    },
+    "security_engineer": {
+      "allowed_sources": ["security", "audit_logs", "operations"],
+      "can_query_salary": false,
+      "can_query_executive_comp": false
+    },
+    "compliance_officer": {
+      "allowed_sources": ["compliance", "audit_logs", "operations"],
+      "can_query_salary": false,
+      "can_query_executive_comp": false
+    },
+    "hr_director": {
+      "allowed_sources": ["hr", "hr_summary", "compliance", "operations"],
+      "can_query_salary": true,
+      "can_query_executive_comp": true
+    }
+  }
+}

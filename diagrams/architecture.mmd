@@ -1,0 +1,11 @@
+flowchart TD
+    U[Enterprise user] --> Q[Natural language query]
+    Q --> I[Intent router\n(rule-based)]
+    Q --> R[RBAC policy engine\nJSON roles]
+    R --> H[Hybrid retrieval\npgvector + FTS]
+    I --> H
+    H --> S[Structured pulls\nSQL + CSV + JSON logs]
+    S --> A[Context aggregation]
+    H --> A
+    A --> G[Grounded LLM\ncitations required]
+    G --> O[Answer + trace metadata]

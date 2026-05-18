@@ -1,0 +1,3 @@
+service,month,availability_pct,notes
+payments-api,2025-12,99.95,no sev1
+identity-bridge,2026-01,99.82,token rollover

@@ -1,0 +1,14 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: acmetech_rag
+    ports:
+      - "55432:5432"
+    volumes:
+      - acmetech_pg:/var/lib/postgresql/data
+
+volumes:
+  acmetech_pg:

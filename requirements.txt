@@ -1,0 +1,23 @@
+# Web
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+
+# DB
+sqlalchemy==2.0.36
+psycopg[binary]==3.2.13
+pgvector==0.3.6
+
+# ML / retrieval
+sentence-transformers==3.3.1
+torch>=2.2.0
+
+# Docs & data
+pymupdf==1.24.14
+pandas==2.2.3
+
+# LLM
+openai==1.57.4
+
+# Settings
+pydantic-settings==2.6.1
+python-dotenv==1.0.1

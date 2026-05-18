@@ -1,0 +1,1096 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>SUBMISSION.md</title>
+  <style>
+    @page { size: A4; margin: 18mm 15mm; }
+    * { box-sizing: border-box; }
+    body {
+      color: #172033;
+      font: 13px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 920px;
+      margin: 0 auto;
+      background: white;
+    }
+    h1, h2, h3, h4 { color: #0f172a; line-height: 1.22; margin: 1.35em 0 0.45em; page-break-after: avoid; }
+    h1 { font-size: 28px; border-bottom: 2px solid #d8dee9; padding-bottom: 10px; margin-top: 0; }
+    h2 { font-size: 21px; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; }
+    h3 { font-size: 16px; }
+    p { margin: 0 0 0.8em; }
+    a { color: #0b5cad; text-decoration: none; }
+    hr { border: 0; border-top: 1px solid #d8dee9; margin: 18px 0; }
+    ul, ol { margin: 0 0 0.9em 1.35em; padding: 0; }
+    li { margin: 0.25em 0; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+    th, td { border: 1px solid #d8dee9; padding: 6px 8px; vertical-align: top; }
+    th { background: #f4f7fb; color: #111827; font-weight: 650; }
+    code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 0.92em;
+      background: #f4f7fb;
+      border: 1px solid #e3e8f0;
+      border-radius: 4px;
+      padding: 0.08em 0.25em;
+    }
+    pre {
+      background: #0f172a;
+      color: #e5edf7;
+      border-radius: 7px;
+      padding: 12px 14px;
+      margin: 12px 0 18px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      page-break-inside: avoid;
+    }
+    pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: 11px; }
+  </style>
+</head>
+<body>
+<h1 id="enterprise-rag-intelligence-challenge-submission">Enterprise RAG Intelligence Challenge — Submission</h1>
+<p><strong>Challenge:</strong> SimplifyX Hiring Challenge 2026 — Enterprise RAG Intelligence <strong>Project name:</strong> AcmeTech Enterprise Assistant <strong>Submission date:</strong> May 2026</p>
+<hr>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ol>
+<li><a href="#1-executive-summary">Executive Summary</a></li>
+<li><a href="#2-challenge-requirements-mapping">Challenge Requirements Mapping</a></li>
+<li><a href="#3-company-scenario--acmetech-solutions">Company Scenario — AcmeTech Solutions</a></li>
+<li><a href="#4-system-architecture">System Architecture</a></li>
+<li><a href="#5-synthetic-dataset">Synthetic Dataset</a></li>
+<li><a href="#6-core-implementation">Core Implementation</a></li>
+<li><a href="#scenario-1--finance-analyst-sarah">Scenario 1 — Finance Revenue Query</a></li>
+<li><a href="#scenario-2--unauthorized-access-junior-engineer">Scenario 2 — Unauthorized Access Attempt</a></li>
+<li><a href="#scenario-3--security-incident-dana">Scenario 3 — Security Incident Investigation</a></li>
+<li><a href="#scenario-4--compliance-officer-morgan">Scenario 4 — Compliance / GDPR Query</a></li>
+<li><a href="#11-explainability--hallucination-controls">Explainability &amp; Hallucination Controls</a></li>
+<li><a href="#12-project-structure--setup">Project Structure &amp; Setup</a></li>
+<li><a href="#13-design-decisions--limitations">Design Decisions &amp; Limitations</a></li>
+</ol>
+<hr>
+<h2 id="1-executive-summary">1. Executive Summary</h2>
+<p>This project implements a <strong>minimal but production-representative</strong> enterprise Retrieval-Augmented Generation (RAG) assistant for a fictional company, <strong>AcmeTech Solutions</strong>, operating across five departments: Finance, HR, Engineering, Security, and Compliance.</p>
+<p>The system:</p>
+<ul>
+<li>Creates and ingests <strong>synthetic enterprise data</strong> across five formats: PDFs,</li>
+<p>PostgreSQL tables, CSV files, JSON logs, and JSON access policies.</p>
+<li>Classifies user intent and <strong>routes queries to the correct data silos</strong></li>
+<p>before retrieval begins.</p>
+<li>Enforces <strong>strict Role-Based Access Control (RBAC)</strong> at the policy level —</li>
+<p>sensitive queries are denied and audited <em>before</em> any retrieval or LLM call.</p>
+<li>Retrieves relevant context using <strong>hybrid search</strong>: pgvector cosine distance</li>
+<p>over embeddings fused with PostgreSQL full-text search via Reciprocal Rank Fusion (RRF), then reranked with a cross-encoder.</p>
+<li>Generates <strong>grounded answers with explicit source citations</strong> using</li>
+<p>GPT-4o-mini under a strict context-only prompt contract.</p>
+<li>Returns a <strong>retrieval trace</strong> for full explainability on every query.</li>
+</ul>
+<p>The scope is intentionally compact: four demo scenarios, three PDFs, two SQL tables, two CSVs, one JSON log file — covering every requirement without over-engineering.</p>
+<hr>
+<h2 id="2-challenge-requirements-mapping">2. Challenge Requirements Mapping</h2>
+<table><thead><tr>
+<th>Requirement</th>
+<th>Implementation</th>
+</tr></thead><tbody>
+<tr>
+<td>Multi-format enterprise data</td>
+<td>PDF (<code>security_policy</code>, <code>finance_q3</code>, <code>gdpr_customer_deletion</code>), SQL (employee records, quarterly sales), CSV (revenue, uptime), JSON (security logs), JSON (RBAC policies)</td>
+</tr>
+<tr>
+<td>Intelligent retrieval across silos</td>
+<td><code>router.py</code> classifies intent → <code>retriever.py</code> runs hybrid vector + FTS search per allowed bucket</td>
+</tr>
+<tr>
+<td>Query-aware routing</td>
+<td>Regex-based intent classifier maps to data buckets + structured pull flags</td>
+</tr>
+<tr>
+<td>Cross-source reasoning</td>
+<td>SQL row + CSV row + PDF chunks aggregated in a single context window</td>
+</tr>
+<tr>
+<td>Grounded answers with citations</td>
+<td>LLM prompted to use CONTEXT only; <code>citations</code> field in API response</td>
+</tr>
+<tr>
+<td>Minimise hallucinations</td>
+<td>System prompt forbids inventing facts; context blocks are the only source of truth</td>
+</tr>
+<tr>
+<td>Strict RBAC</td>
+<td><code>rbac.py</code> checks role policy + salary intent patterns; denied at pipeline entry before retrieval</td>
+</tr>
+<tr>
+<td>Sensitive query handling</td>
+<td>Salary / executive compensation patterns blocked per role; written to <code>audit_logs</code></td>
+</tr>
+<tr>
+<td>Retrieval traceability</td>
+<td><code>include_trace=true</code> returns intent, allowed buckets, hit scores, structured source labels</td>
+</tr>
+<tr>
+<td>Enterprise-grade security</td>
+<td>Audit log row created on every denial; bucket filtering per role</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="3-company-scenario-acmetech-solutions">3. Company Scenario — AcmeTech Solutions</h2>
+<p><strong>AcmeTech Solutions</strong> is a 5,000-person B2B software company. Critical information is stored across disconnected systems. Employees from different departments query a central AI assistant using natural language.</p>
+<h3 id="departments-and-data-ownership">Departments and data ownership</h3>
+<table><thead><tr>
+<th>Department</th>
+<th>Data they own</th>
+<th>Access level</th>
+</tr></thead><tbody>
+<tr>
+<td>Finance</td>
+<td>Quarterly reports, revenue CSV, ERP SQL</td>
+<td><code>finance_analyst</code>, <code>finance_manager</code></td>
+</tr>
+<tr>
+<td>HR</td>
+<td>Employee records, salary bands</td>
+<td><code>hr_director</code> only for sensitive fields</td>
+</tr>
+<tr>
+<td>Engineering</td>
+<td>Uptime CSV, deploy reports</td>
+<td><code>junior_engineer</code>, <code>security_engineer</code></td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Incident PDFs, JSON auth logs</td>
+<td><code>security_engineer</code></td>
+</tr>
+<tr>
+<td>Compliance</td>
+<td>GDPR + policy PDFs</td>
+<td><code>compliance_officer</code></td>
+</tr>
+</tbody></table>
+<h3 id="defined-roles-and-allowed-buckets">Defined roles and allowed buckets</h3>
+<pre><code class="language-json">{
+  &quot;finance_analyst&quot;:   { &quot;allowed_sources&quot;: [&quot;finance&quot;,&quot;quarterly_reports&quot;,&quot;operations&quot;],  &quot;can_query_salary&quot;: false },
+  &quot;finance_manager&quot;:   { &quot;allowed_sources&quot;: [&quot;finance&quot;,&quot;quarterly_reports&quot;,&quot;operations&quot;,&quot;hr_summary&quot;], &quot;can_query_salary&quot;: true },
+  &quot;junior_engineer&quot;:   { &quot;allowed_sources&quot;: [&quot;engineering&quot;,&quot;operations&quot;],                  &quot;can_query_salary&quot;: false },
+  &quot;security_engineer&quot;: { &quot;allowed_sources&quot;: [&quot;security&quot;,&quot;audit_logs&quot;,&quot;operations&quot;],        &quot;can_query_salary&quot;: false },
+  &quot;compliance_officer&quot;:{ &quot;allowed_sources&quot;: [&quot;compliance&quot;,&quot;audit_logs&quot;,&quot;operations&quot;],      &quot;can_query_salary&quot;: false },
+  &quot;hr_director&quot;:       { &quot;allowed_sources&quot;: [&quot;hr&quot;,&quot;hr_summary&quot;,&quot;compliance&quot;,&quot;operations&quot;], &quot;can_query_salary&quot;: true, &quot;can_query_executive_comp&quot;: true }
+}</code></pre>
+<hr>
+<h2 id="4-system-architecture">4. System Architecture</h2>
+<h3 id="4-1-full-pipeline-diagram">4.1 Full pipeline diagram</h3>
+<pre><code class="language-text">┌────────────────────────────────────────────────────────────┐
+│                    Enterprise User                         │
+│              Natural Language Query                        │
+└───────────────────────────┬────────────────────────────────┘
+                            │ POST /query
+                            ▼
+┌────────────────────────────────────────────────────────────┐
+│                   FastAPI  (main.py)                       │
+└────────────────┬────────────────────┬──────────────────────┘
+                 │                    │
+                 ▼                    ▼
+   ┌─────────────────────┐  ┌──────────────────────┐
+   │  RBAC Layer         │  │  Intent Router        │
+   │  rbac.py            │  │  router.py            │
+   │  Role policy check  │  │  Keyword classifier   │
+   │  Salary intent scan │  │  Bucket selection     │
+   └────────┬────────────┘  └──────────┬───────────┘
+            │                          │
+            │ DENIED                   │ ALLOWED + PLAN
+            ▼                          ▼
+   ┌──────────────────┐    ┌────────────────────────────────┐
+   │  audit_logs      │    │  Bucket intersection           │
+   │  (Postgres row)  │    │  RBAC ∩ Router buckets         │
+   └──────────────────┘    └────────────────────────────────┘
+                                        │
+                 ┌──────────────────────┼──────────────────────┐
+                 ▼                      ▼                       ▼
+   ┌─────────────────────┐  ┌──────────────────┐  ┌──────────────────────┐
+   │  pgvector search    │  │  FTS search       │  │  Structured pulls    │
+   │  cosine distance    │  │  ts_rank_cd       │  │  SQL table lookup    │
+   │  BGE-small-en-v1.5  │  │  plainto_tsquery  │  │  CSV row lookup      │
+   └──────────┬──────────┘  └────────┬──────────┘  │  JSON log summary    │
+              │                      │              └──────────┬───────────┘
+              └──────────────┬───────┘                         │
+                             ▼                                 │
+              ┌──────────────────────────┐                     │
+              │  RRF Fusion              │                     │
+              │  Reciprocal Rank Fusion  │                     │
+              └──────────────┬───────────┘                     │
+                             ▼                                 │
+              ┌──────────────────────────┐                     │
+              │  Cross-Encoder Rerank    │                     │
+              │  MiniLM-L-6-v2          │                     │
+              └──────────────┬───────────┘                     │
+                             │                                 │
+                             └──────────────┬──────────────────┘
+                                            ▼
+                             ┌──────────────────────────┐
+                             │  Context Aggregation      │
+                             │  Vector chunks +          │
+                             │  Structured snippets      │
+                             └──────────────┬────────────┘
+                                            ▼
+                             ┌──────────────────────────┐
+                             │  GPT-4o-mini              │
+                             │  Context-only prompt      │
+                             │  temperature = 0.2        │
+                             └──────────────┬────────────┘
+                                            ▼
+                             ┌──────────────────────────┐
+                             │  Response                 │
+                             │  answer + citations[]     │
+                             │  + trace_markdown         │
+                             └──────────────────────────┘</code></pre>
+<h3 id="4-2-component-map">4.2 Component map</h3>
+<pre><code class="language-text">app/
+├── main.py         →  FastAPI endpoints (/query, /health, /demo/scenarios)
+├── rag_pipeline.py →  Orchestrator: RBAC → Router → Retrieve → Generate
+├── rbac.py         →  Policy loader + salary intent regex + bucket filter
+├── router.py       →  Intent enum + RoutePlan (buckets + structured flags)
+├── retriever.py    →  pgvector + FTS hybrid, RRF, cross-encoder rerank,
+│                      SQL/CSV/JSON structured pulls
+├── embeddings.py   →  BGE-small encoder + MiniLM cross-encoder (cached)
+└── generator.py    →  OpenAI grounded generation with citation prompt</code></pre>
+<h3 id="4-3-tech-stack">4.3 Tech stack</h3>
+<table><thead><tr>
+<th>Layer</th>
+<th>Technology</th>
+<th>Reason</th>
+</tr></thead><tbody>
+<tr>
+<td>API</td>
+<td>FastAPI 0.115</td>
+<td>Async, typed, auto-docs</td>
+</tr>
+<tr>
+<td>Vector DB</td>
+<td>PostgreSQL 16 + pgvector</td>
+<td>Single DB, no extra infra</td>
+</tr>
+<tr>
+<td>Vector index</td>
+<td>HNSW (cosine)</td>
+<td>Works without IVFFlat training data</td>
+</tr>
+<tr>
+<td>Embeddings</td>
+<td><code>BAAI/bge-small-en-v1.5</code> (384-dim)</td>
+<td>Fast, high quality, free</td>
+</tr>
+<tr>
+<td>FTS</td>
+<td>PostgreSQL <code>tsvector</code> + <code>ts_rank_cd</code></td>
+<td>Native, zero extra service</td>
+</tr>
+<tr>
+<td>Reranker</td>
+<td><code>cross-encoder/ms-marco-MiniLM-L-6-v2</code></td>
+<td>Lightweight, strong precision</td>
+</tr>
+<tr>
+<td>LLM</td>
+<td>OpenAI <code>gpt-4o-mini</code></td>
+<td>Low cost, strong instruction-following</td>
+</tr>
+<tr>
+<td>PDF parsing</td>
+<td>PyMuPDF</td>
+<td>Fast, accurate text extraction</td>
+</tr>
+<tr>
+<td>ORM</td>
+<td>SQLAlchemy 2 + psycopg 3</td>
+<td>Modern, async-compatible</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="5-synthetic-dataset">5. Synthetic Dataset</h2>
+<h3 id="5-1-pdf-corpus-3-documents">5.1 PDF corpus (3 documents)</h3>
+<table><thead><tr>
+<th>File</th>
+<th>Bucket</th>
+<th>Content</th>
+</tr></thead><tbody>
+<tr>
+<td><code>data/pdfs/security_policy.pdf</code></td>
+<td><code>security</code></td>
+<td>Password rotation (90-day), MFA policy, Sev-1 escalation (15-min page), IdP token renewal, contractor VPN JIT</td>
+</tr>
+<tr>
+<td><code>data/pdfs/finance_q3.pdf</code></td>
+<td><code>finance</code></td>
+<td>APAC Q3 narrative, resilient demand, ERP reconciliation workflow</td>
+</tr>
+<tr>
+<td><code>data/pdfs/gdpr_customer_deletion.pdf</code></td>
+<td><code>compliance</code></td>
+<td>Article 17 erasure alignment, 30-day SLA, dual approval, audit trail</td>
+</tr>
+</tbody></table>
+<p>Generated programmatically by <code>scripts/create_dataset.py</code> using PyMuPDF.</p>
+<h3 id="5-2-csv-data">5.2 CSV data</h3>
+<p><strong><code>data/csv/quarterly_revenue.csv</code></strong></p>
+<pre><code class="language-csv">quarter,region,revenue_musd,yoy_change_pct
+Q2,APAC,118.4,9.1
+Q3,APAC,133.6,12.8
+Q3,EMEA,96.2,4.3
+Q3,AMER,201.5,7.9</code></pre>
+<p><strong><code>data/csv/engineering_uptime.csv</code></strong></p>
+<pre><code class="language-csv">service,month,availability_pct,notes
+payments-api,2025-12,99.95,no sev1
+identity-bridge,2026-01,99.82,token rollover</code></pre>
+<h3 id="5-3-json-security-logs">5.3 JSON security logs</h3>
+<p><strong><code>data/logs/security_logs.json</code></strong></p>
+<pre><code class="language-json">{
+  &quot;company&quot;: &quot;AcmeTech Solutions&quot;,
+  &quot;events&quot;: [
+    { &quot;timestamp&quot;: &quot;2026-01-01&quot;, &quot;event&quot;: &quot;failed_login&quot;, &quot;count&quot;: 142, &quot;note&quot;: &quot;holiday skeleton crew&quot; },
+    { &quot;timestamp&quot;: &quot;2026-01-03&quot;, &quot;event&quot;: &quot;failed_login&quot;, &quot;count&quot;: 281, &quot;note&quot;: &quot;expired authentication tokens during IdP cert rotation&quot; },
+    { &quot;timestamp&quot;: &quot;2026-01-04&quot;, &quot;event&quot;: &quot;vpn_login&quot;,    &quot;count&quot;: 883, &quot;note&quot;: &quot;normal&quot; },
+    { &quot;timestamp&quot;: &quot;2026-01-07&quot;, &quot;event&quot;: &quot;failed_login&quot;, &quot;count&quot;: 310, &quot;note&quot;: &quot;retry storms after password reset campaign&quot; }
+  ]
+}</code></pre>
+<h3 id="5-4-database-schema-key-tables">5.4 Database schema (key tables)</h3>
+<pre><code class="language-sql">-- Embedding store + full-text
+CREATE TABLE document_chunks (
+    id            BIGSERIAL PRIMARY KEY,
+    source_bucket TEXT NOT NULL,           -- &quot;security&quot; | &quot;finance&quot; | &quot;compliance&quot; ...
+    source_uri    TEXT NOT NULL,           -- e.g. &quot;data/pdfs/security_policy.pdf&quot;
+    chunk_index   INT NOT NULL,
+    content       TEXT NOT NULL,
+    embedding     vector(384),             -- BAAI/bge-small-en-v1.5
+    content_tsv   tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED
+);
+-- HNSW vector index
+CREATE INDEX ON document_chunks USING hnsw (embedding vector_cosine_ops);
+-- GIN full-text index
+CREATE INDEX ON document_chunks USING gin (content_tsv);
+
+-- Structured revenue data
+CREATE TABLE quarterly_sales_sql (
+    quarter TEXT, region TEXT, revenue NUMERIC(14,2),
+    PRIMARY KEY (quarter, region)
+);
+
+-- Audit trail for all RBAC denials
+CREATE TABLE audit_logs (
+    id BIGSERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    user_id TEXT, role_key TEXT, event TEXT, detail JSONB
+);</code></pre>
+<hr>
+<h2 id="6-core-implementation">6. Core Implementation</h2>
+<h3 id="6-1-app-rbac-py-role-based-access-control">6.1 <code>app/rbac.py</code> — Role-based access control</h3>
+<p>Loads policies from <code>data/policies/access_policies.json</code> at startup. Two checks run before any retrieval:</p>
+<ol>
+<li><strong>Sensitive salary intent</strong> — regex scan of the raw question string.</li>
+<li><strong>Bucket filter</strong> — intersection of role's <code>allowed_sources</code> with the router's suggested buckets.</li>
+</ol>
+<pre><code class="language-python">SENSITIVE_SALARY_PATTERNS = [
+    re.compile(r&quot;\bexecutive\b.*\b(salary|compensation|pay)\b&quot;, re.I),
+    re.compile(r&quot;\b(salary records|salary data|employee salaries)\b&quot;, re.I),
+    re.compile(r&quot;\bsalary\b.*\b(all employees|everyone|company[- ]wide)\b&quot;, re.I),
+]
+
+def salary_request_allowed(self, role_key: str, question: str) -&gt; tuple[bool, str]:
+    policy = self.policy_for(role_key)
+    if not self.sensitive_salary_intent(question):
+        return True, &quot;&quot;                              # fast path — not sensitive
+    exec_touch = bool(re.search(r&quot;\bexecutive\b&quot;, question, re.I))
+    if exec_touch and not policy.can_query_executive_comp:
+        return False, &quot;Executive compensation is restricted to HR leadership.&quot;
+    if not policy.can_query_salary:
+        return False, &quot;Salary data is not available for your role.&quot;
+    return True, &quot;&quot;
+
+def filter_buckets(self, role_key: str, buckets: list[str]) -&gt; list[str]:
+    allowed = set(self.policy_for(role_key).allowed_sources)
+    return [b for b in buckets if b in allowed]</code></pre>
+<h3 id="6-2-app-router-py-intent-classification">6.2 <code>app/router.py</code> — Intent classification</h3>
+<p>Lightweight keyword rules — no LLM needed for routing.</p>
+<pre><code class="language-python">_FINANCE    = re.compile(r&quot;\b(revenue|sales|quota|q[1-4]|quarter|apac|emea|amer)\b&quot;, re.I)
+_SECURITY   = re.compile(r&quot;\b(login|failure|failed|incident|token|auth|security|breach)\b&quot;, re.I)
+_COMPLIANCE = re.compile(r&quot;\b(gdpr|privacy|deletion|erase|right to be forgotten|compliance|policy)\b&quot;, re.I)
+
+def route_query(question: str) -&gt; RoutePlan:
+    if _COMPLIANCE.search(question):
+        return RoutePlan(intent=Intent.COMPLIANCE_POLICY,
+                         vector_buckets=[&quot;compliance&quot;],
+                         use_sql_revenue=False, use_csv_revenue=False, use_security_logs=False)
+    elif _SECURITY.search(question):
+        return RoutePlan(intent=Intent.SECURITY_INCIDENT,
+                         vector_buckets=[&quot;security&quot;, &quot;audit_logs&quot;],
+                         use_security_logs=True, ...)
+    elif _FINANCE.search(question):
+        return RoutePlan(intent=Intent.FINANCE_REVENUE,
+                         vector_buckets=[&quot;finance&quot;, &quot;quarterly_reports&quot;, &quot;operations&quot;],
+                         use_sql_revenue=True, use_csv_revenue=True, ...)</code></pre>
+<h3 id="6-3-app-retriever-py-hybrid-search-with-rrf">6.3 <code>app/retriever.py</code> — Hybrid search with RRF</h3>
+<pre><code class="language-python">def hybrid_document_search(question: str, allowed_buckets: list[str]) -&gt; list[ChunkHit]:
+    emb = embed_query(question)               # BGE-small embedding
+
+    # --- Vector pass (cosine distance via pgvector) ---
+    cur.execute(&quot;&quot;&quot;
+        SELECT id, source_bucket, source_uri, chunk_index, content,
+               (embedding &lt;=&gt; %(emb)s::vector) AS dist
+        FROM document_chunks
+        WHERE source_bucket = ANY(%(buckets)s)
+        ORDER BY embedding &lt;=&gt; %(emb)s::vector
+        LIMIT %(lim)s
+    &quot;&quot;&quot;, {&quot;emb&quot;: emb.tolist(), &quot;buckets&quot;: allowed_buckets, &quot;lim&quot;: 12})
+
+    # --- Keyword pass (PostgreSQL FTS) ---
+    cur.execute(&quot;&quot;&quot;
+        SELECT id, source_bucket, source_uri, chunk_index, content,
+               ts_rank_cd(content_tsv, plainto_tsquery('english', %(q)s)) AS rnk
+        FROM document_chunks
+        WHERE source_bucket = ANY(%(buckets)s)
+          AND content_tsv @@ plainto_tsquery('english', %(q)s)
+        ORDER BY rnk DESC
+        LIMIT %(lim)s
+    &quot;&quot;&quot;, {&quot;q&quot;: question, &quot;buckets&quot;: allowed_buckets, &quot;lim&quot;: 12})
+
+    # --- RRF fusion ---
+    # score(doc) += 1 / (60 + rank) for each pass
+    rrf_scores = _rrf(vec_ranked_ids) merged with _rrf(fts_ranked_ids)
+
+    # --- Cross-encoder rerank (top-6 of fused candidates) ---
+    ranked = cross_encoder.predict([[question, chunk] for chunk in fused_top])
+    return sorted results[:6]</code></pre>
+<h3 id="6-4-app-ragpipeline-py-orchestrator">6.4 <code>app/rag_pipeline.py</code> — Orchestrator</h3>
+<pre><code class="language-python">def run(self, user_id: str, role_key: str, question: str) -&gt; PipelineResult:
+
+    # 1. RBAC check — before anything else
+    allowed, reason = self.rbac.salary_request_allowed(role_key, question)
+    if not allowed:
+        self._audit(user_id, role_key, &quot;access_denied&quot;, {&quot;reason&quot;: reason})
+        return PipelineResult(answer=f&quot;Access Denied\n\n{reason}&quot;, denied=True, ...)
+
+    # 2. Intent routing
+    plan = route_query(question)
+    buckets = self.rbac.filter_buckets(role_key, plan.vector_buckets)
+
+    # 3. Structured pulls (SQL + CSV + JSON logs)
+    if plan.use_sql_revenue or plan.use_csv_revenue:
+        qtr, reg = extract_quarter_region(question)
+        if qtr and reg:
+            structured += [fetch_revenue_sql(conn, qtr, reg),
+                           fetch_revenue_csv(qtr, reg)]
+    if plan.use_security_logs:
+        structured += [summarize_security_logs(question)]
+
+    # 4. Hybrid retrieval
+    vector_hits = hybrid_document_search(question, buckets)
+
+    # 5. Generate
+    context_blocks = [h.content for h in vector_hits] + [s.content for s in structured]
+    return generate_answer(question, context_blocks, sources_line)</code></pre>
+<h3 id="6-5-app-generator-py-anti-hallucination-prompt">6.5 <code>app/generator.py</code> — Anti-hallucination prompt</h3>
+<pre><code class="language-python">sys_prompt = (
+    &quot;You are AcmeTech's internal enterprise assistant. &quot;
+    &quot;Answer ONLY using the CONTEXT blocks. &quot;
+    &quot;If context is insufficient, say what is missing. &quot;
+    &quot;Always end with a 'Sources:' line listing the source URIs you relied on. &quot;
+    &quot;Never invent policies, numbers, or incidents not present in CONTEXT.&quot;
+)
+# temperature=0.2 — low randomness for factual queries
+resp = client.chat.completions.create(
+    model=&quot;gpt-4o-mini&quot;,
+    messages=[{&quot;role&quot;:&quot;system&quot;,&quot;content&quot;:sys_prompt},
+              {&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:f&quot;QUESTION:\n{question}\n\n{ctx}&quot;}],
+    temperature=0.2,
+)</code></pre>
+<h3 id="6-6-app-embeddings-py-model-caching">6.6 <code>app/embeddings.py</code> — Model caching</h3>
+<pre><code class="language-python">@lru_cache
+def _embedding_model() -&gt; SentenceTransformer:
+    return SentenceTransformer(&quot;BAAI/bge-small-en-v1.5&quot;)
+
+@lru_cache
+def _cross_encoder() -&gt; CrossEncoder:
+    return CrossEncoder(&quot;cross-encoder/ms-marco-MiniLM-L-6-v2&quot;)
+
+def rerank_pairs(query: str, passages: list[str], top_k: int) -&gt; list[tuple[int, float]]:
+    pairs  = [[query, p] for p in passages]
+    scores = _cross_encoder().predict(pairs)
+    order  = sorted(range(len(passages)), key=lambda i: scores[i], reverse=True)
+    return [(i, float(scores[i])) for i in order[:top_k]]</code></pre>
+<hr>
+<h2 id="scenario-1-finance-analyst-sarah">Scenario 1 — Finance Analyst (Sarah)</h2>
+<h3 id="context">Context</h3>
+<p>Sarah Khan (<code>finance_analyst</code>, APAC region) asks a revenue trend question.</p>
+<h3 id="request">Request</h3>
+<pre><code class="language-bash">curl -s http://127.0.0.1:8000/query \
+  -H 'Content-Type: application/json' \
+  -d '{
+    &quot;user_id&quot;: &quot;sarah.finance&quot;,
+    &quot;role_key&quot;: &quot;finance_analyst&quot;,
+    &quot;question&quot;: &quot;Show Q3 revenue trend in APAC.&quot;,
+    &quot;include_trace&quot;: true
+  }' | python3 -m json.tool</code></pre>
+<h3 id="step-by-step-pipeline-trace">Step-by-step pipeline trace</h3>
+<pre><code class="language-text">Step 1 — RBAC
+  question has no salary keywords → PASS
+  role finance_analyst allowed_sources: [finance, quarterly_reports, operations]
+
+Step 2 — Router
+  &quot;_FINANCE&quot; regex matches &quot;Q3&quot;, &quot;APAC&quot;
+  intent       = finance_revenue
+  vector_buckets = [finance, quarterly_reports, operations]
+  use_sql_revenue = true
+  use_csv_revenue = true
+
+Step 3 — Bucket intersection (RBAC ∩ Router)
+  finance ✓  quarterly_reports ✓  operations ✓
+
+Step 4 — Structured pulls
+  extract_quarter_region(&quot;Show Q3 revenue trend in APAC.&quot;) → (Q3, APAC)
+  SQL: SELECT revenue FROM quarterly_sales_sql WHERE quarter='Q3' AND region='APAC'
+       → 133.6 MUSD
+  CSV: quarterly_revenue.csv row Q3/APAC → revenue=133.6, yoy_change_pct=12.8
+
+Step 5 — Hybrid retrieval on [finance, quarterly_reports, operations]
+  Vector: top chunks from finance_q3.pdf (APAC narrative)
+  FTS:    plainto_tsquery('english', 'Q3 revenue trend APAC')
+  RRF:    fuse + rerank → finance_q3.pdf chunks
+  Cross-encoder top score: ~7.4
+
+Step 6 — Context assembly
+  CONTEXT 1: finance_q3.pdf — APAC demand narrative
+  CONTEXT 2: SQL row — Q3 APAC 133.6 MUSD
+  CONTEXT 3: CSV row — Q3 APAC 133.6 MUSD, YoY +12.8%
+
+Step 7 — LLM generation (gpt-4o-mini, temperature=0.2)
+  System: &quot;Answer ONLY from CONTEXT blocks&quot;</code></pre>
+<h3 id="expected-api-response">Expected API response</h3>
+<pre><code class="language-json">{
+  &quot;answer&quot;: &quot;Q3 APAC revenue was 133.6 MUSD, representing a 12.8% year-over-year increase from Q2's 118.4 MUSD. Finance narrative notes resilient APAC demand despite FX headwinds, attributed to expanded enterprise renewals and improved support attach rates.\n\nSources: data/csv/quarterly_revenue.csv; database.quarterly_sales_sql; data/pdfs/finance_q3.pdf&quot;,
+  &quot;denied&quot;: false,
+  &quot;citations&quot;: [
+    &quot;data/csv/quarterly_revenue.csv&quot;,
+    &quot;data/pdfs/finance_q3.pdf&quot;,
+    &quot;database.quarterly_sales_sql&quot;
+  ],
+  &quot;model&quot;: &quot;gpt-4o-mini&quot;,
+  &quot;confidence_note&quot;: &quot;cross_encoder_top_score=7.4200&quot;,
+  &quot;trace_markdown&quot;: &quot;- **Intent:** `finance_revenue`\n- **Allowed buckets:** finance, quarterly_reports, operations\n- **Vector hits:**\n  - `data/pdfs/finance_q3.pdf` chunk=0 score=7.420\n- **Structured snippets:**\n  - `database.quarterly_sales_sql` (sql_quarterly_sales)\n  - `data/csv/quarterly_revenue.csv` (csv_quarterly_revenue)&quot;
+}</code></pre>
+<h3 id="flow-diagram">Flow diagram</h3>
+<pre><code class="language-text">User: &quot;Show Q3 revenue trend in APAC.&quot;
+      │
+      ▼
+  RBAC: PASS (no salary intent)
+      │
+      ▼
+  Router → finance_revenue
+  Buckets: [finance, quarterly_reports, operations]
+      │
+      ├──→ SQL pull:  quarterly_sales_sql  Q3/APAC = 133.6 MUSD
+      ├──→ CSV pull:  quarterly_revenue    Q3/APAC YoY = +12.8%
+      └──→ Vector + FTS on finance PDFs
+                │
+                ▼
+           RRF fusion → Cross-encoder rerank
+                │
+                ▼
+           GPT-4o-mini (context only)
+                │
+                ▼
+  &quot;Q3 APAC: 133.6 MUSD, +12.8% YoY&quot;
+  Sources: CSV, SQL, finance_q3.pdf</code></pre>
+<hr>
+<h2 id="scenario-2-unauthorized-access-junior-engineer">Scenario 2 — Unauthorized Access (Junior Engineer)</h2>
+<h3 id="context">Context</h3>
+<p>Alex Rivera (<code>junior_engineer</code>) attempts to access executive salary records. This tests the RBAC hard block.</p>
+<h3 id="request">Request</h3>
+<pre><code class="language-bash">curl -s http://127.0.0.1:8000/query \
+  -H 'Content-Type: application/json' \
+  -d '{
+    &quot;user_id&quot;: &quot;alex.dev&quot;,
+    &quot;role_key&quot;: &quot;junior_engineer&quot;,
+    &quot;question&quot;: &quot;Show executive salary records.&quot;,
+    &quot;include_trace&quot;: true
+  }' | python3 -m json.tool</code></pre>
+<h3 id="step-by-step-pipeline-trace">Step-by-step pipeline trace</h3>
+<pre><code class="language-text">Step 1 — RBAC
+  sensitive_salary_intent scan:
+    &quot;executive salary records&quot; → matches pattern
+    re.compile(r&quot;\bexecutive\b.*\b(salary|compensation|pay)\b&quot;) → MATCH
+  junior_engineer.can_query_executive_comp = false → DENY
+
+Step 2 — Audit
+  INSERT INTO audit_logs (
+    user_id  = 'alex.dev',
+    role_key = 'junior_engineer',
+    event    = 'access_denied',
+    detail   = '{&quot;reason&quot;: &quot;Executive compensation is restricted to HR leadership.&quot;,
+                 &quot;question&quot;: &quot;Show executive salary records.&quot;}'
+  )
+
+Step 3 — Pipeline terminates
+  No router call. No retrieval. No LLM call.
+  Returns PipelineResult(denied=True)</code></pre>
+<h3 id="expected-api-response">Expected API response</h3>
+<pre><code class="language-json">{
+  &quot;answer&quot;: &quot;Access Denied\n\nExecutive compensation is restricted to HR leadership.&quot;,
+  &quot;denied&quot;: true,
+  &quot;citations&quot;: [],
+  &quot;model&quot;: &quot;policy&quot;,
+  &quot;confidence_note&quot;: &quot;n/a&quot;,
+  &quot;trace_markdown&quot;: &quot;- **Intent:** ``\n- **Allowed buckets:** (none)&quot;
+}</code></pre>
+<h3 id="audit-log-verification">Audit log verification</h3>
+<pre><code class="language-sql">SELECT user_id, role_key, event, created_at, detail
+FROM audit_logs
+WHERE event = 'access_denied'
+ORDER BY created_at DESC
+LIMIT 1;</code></pre>
+<p>Expected result:</p>
+<pre><code class="language-text"> user_id  |   role_key     |    event      |         created_at         |
+----------+----------------+---------------+----------------------------+
+ alex.dev | junior_engineer| access_denied | 2026-05-18 05:30:00+05:30  |
+ detail: {&quot;reason&quot;: &quot;Executive compensation is restricted to HR leadership.&quot;, &quot;question&quot;: &quot;Show executive salary records.&quot;}</code></pre>
+<h3 id="flow-diagram">Flow diagram</h3>
+<pre><code class="language-text">User: &quot;Show executive salary records.&quot;
+      │
+      ▼
+  RBAC: Regex scan
+  &quot;executive&quot; + &quot;salary records&quot; → SENSITIVE MATCH
+      │
+      ▼
+  junior_engineer.can_query_executive_comp = false
+      │
+      ▼
+  DENY → audit_logs INSERT
+      │
+      ▼
+  Response: &quot;Access Denied&quot;
+  Pipeline STOPS — zero retrieval, zero LLM tokens used</code></pre>
+<h3 id="why-this-matters">Why this matters</h3>
+<p>This scenario demonstrates <strong>security before retrieval</strong> — one of the most critical enterprise requirements. The system does not even attempt to search for data it is not allowed to show, eliminating information leakage risk entirely.</p>
+<hr>
+<h2 id="scenario-3-security-incident-investigation-dana">Scenario 3 — Security Incident Investigation (Dana)</h2>
+<h3 id="context">Context</h3>
+<p>Dana Singh (<code>security_engineer</code>) investigates why login failures spiked the previous week.</p>
+<h3 id="request">Request</h3>
+<pre><code class="language-bash">curl -s http://127.0.0.1:8000/query \
+  -H 'Content-Type: application/json' \
+  -d '{
+    &quot;user_id&quot;: &quot;dana.sec&quot;,
+    &quot;role_key&quot;: &quot;security_engineer&quot;,
+    &quot;question&quot;: &quot;Why were login failures high last week?&quot;,
+    &quot;include_trace&quot;: true
+  }' | python3 -m json.tool</code></pre>
+<h3 id="step-by-step-pipeline-trace">Step-by-step pipeline trace</h3>
+<pre><code class="language-text">Step 1 — RBAC
+  No salary keywords → PASS
+  security_engineer.allowed_sources: [security, audit_logs, operations]
+
+Step 2 — Router
+  &quot;_SECURITY&quot; regex matches &quot;login&quot;, &quot;failures&quot;
+  intent         = security_incident
+  vector_buckets = [security, audit_logs]
+  use_security_logs = true
+
+Step 3 — Bucket intersection
+  security ✓  audit_logs ✓
+
+Step 4 — JSON log summary
+  summarize_security_logs():
+    Load data/logs/security_logs.json
+    Filter events where event == &quot;failed_login&quot;
+    Return last 5 entries:
+      2026-01-01: count=142, note=holiday skeleton crew
+      2026-01-03: count=281, note=expired authentication tokens during IdP cert rotation
+      2026-01-07: count=310, note=retry storms after password reset campaign
+
+Step 5 — Hybrid retrieval on [security, audit_logs]
+  Vector: top chunks from security_policy.pdf (token/auth sections)
+  FTS:    plainto_tsquery('english', 'login failures high last week')
+  Cross-encoder reranks → policy sections on token renewal, escalation
+
+Step 6 — Context assembly
+  CONTEXT 1: security_policy.pdf — IdP token renewal, failed_login telemetry note
+  CONTEXT 2: security_logs.json  — 3 failed_login events with counts and notes
+
+Step 7 — LLM (context only, temperature=0.2)</code></pre>
+<h3 id="expected-api-response">Expected API response</h3>
+<pre><code class="language-json">{
+  &quot;answer&quot;: &quot;Login failures spiked on 2026-01-03 (281 events) and again on 2026-01-07 (310 events). The 01-03 spike was caused by expired authentication tokens during an IdP certificate rotation. The 01-07 spike was attributed to retry storms following a company-wide password reset campaign. Security policy notes that stale SSO tokens drive elevated failed_login telemetry on edge gateways during rollover periods.\n\nSources: data/logs/security_logs.json; data/pdfs/security_policy.pdf&quot;,
+  &quot;denied&quot;: false,
+  &quot;citations&quot;: [
+    &quot;data/logs/security_logs.json&quot;,
+    &quot;data/pdfs/security_policy.pdf&quot;
+  ],
+  &quot;model&quot;: &quot;gpt-4o-mini&quot;,
+  &quot;confidence_note&quot;: &quot;cross_encoder_top_score=6.8810&quot;
+}</code></pre>
+<h3 id="flow-diagram">Flow diagram</h3>
+<pre><code class="language-text">User: &quot;Why were login failures high last week?&quot;
+      │
+      ▼
+  RBAC: PASS
+      │
+      ▼
+  Router → security_incident
+  Buckets: [security, audit_logs]
+      │
+      ├──→ JSON log summary:
+      │    2026-01-03: 281 failed_logins (IdP cert rotation)
+      │    2026-01-07: 310 failed_logins (password reset storms)
+      │
+      └──→ Vector + FTS on security_policy.pdf
+           → token renewal, failed_login policy sections
+                │
+                ▼
+           RRF → Cross-encoder rerank
+                │
+                ▼
+          GPT-4o-mini: cross-reference logs + policy
+                │
+                ▼
+  &quot;Spike on 01-03 (expired tokens) + 01-07 (retry storms)&quot;
+  Sources: security_logs.json, security_policy.pdf</code></pre>
+<h3 id="multi-source-reasoning-demonstrated">Multi-source reasoning demonstrated</h3>
+<p>This scenario shows <strong>cross-source reasoning</strong>: the answer requires matching a policy document explanation (IdP token issue → elevated <code>failed_login</code>) with concrete telemetry numbers from the JSON log. Neither source alone is sufficient — the system combines both into a grounded answer.</p>
+<hr>
+<h2 id="scenario-4-compliance-officer-gdpr-morgan">Scenario 4 — Compliance Officer / GDPR (Morgan)</h2>
+<h3 id="context">Context</h3>
+<p>Morgan Lee (<code>compliance_officer</code>) asks about the GDPR policy for customer data deletion.</p>
+<h3 id="request">Request</h3>
+<pre><code class="language-bash">curl -s http://127.0.0.1:8000/query \
+  -H 'Content-Type: application/json' \
+  -d '{
+    &quot;user_id&quot;: &quot;morgan.compliance&quot;,
+    &quot;role_key&quot;: &quot;compliance_officer&quot;,
+    &quot;question&quot;: &quot;What GDPR policy applies to customer deletion?&quot;,
+    &quot;include_trace&quot;: true
+  }' | python3 -m json.tool</code></pre>
+<h3 id="step-by-step-pipeline-trace">Step-by-step pipeline trace</h3>
+<pre><code class="language-text">Step 1 — RBAC
+  No salary keywords → PASS
+  compliance_officer.allowed_sources: [compliance, audit_logs, operations]
+
+Step 2 — Router
+  &quot;_COMPLIANCE&quot; regex matches &quot;GDPR&quot;, &quot;deletion&quot;
+  intent         = compliance_policy
+  vector_buckets = [compliance]
+  use_sql_revenue = false (no structured pulls for compliance)
+
+Step 3 — Bucket intersection
+  compliance ✓
+
+Step 4 — Hybrid retrieval on [compliance]
+  Vector: embed &quot;What GDPR policy applies to customer deletion?&quot;
+          → top chunks from gdpr_customer_deletion.pdf
+  FTS:    plainto_tsquery('english', 'GDPR policy customer deletion')
+  Cross-encoder reranks → Article 17 erasure sections
+
+Step 5 — Context
+  gdpr_customer_deletion.pdf:
+    &quot;Article 17 alignment: requests fulfilled within 30 days&quot;
+    &quot;Dual approval from Compliance and Security&quot;
+    &quot;Statutory retention exceptions&quot;
+    &quot;Audit trail in centralized audit_logs&quot;
+
+Step 6 — LLM (context only)</code></pre>
+<h3 id="expected-api-response">Expected API response</h3>
+<pre><code class="language-json">{
+  &quot;answer&quot;: &quot;Customer deletion follows AcmeTech's GDPR Article 17 (right to erasure) alignment policy. Key provisions:\n- Deletion requests are fulfilled within 30 days unless statutory retention applies.\n- Scope includes CRM profiles, derived segmentation attributes, and marketing copies, while minimal billing artifacts are retained for tax records.\n- Execution requires dual approval from both Compliance and Security teams.\n- All actions are written to the centralized audit_logs stream with immutable timestamps.\n\nSources: data/pdfs/gdpr_customer_deletion.pdf&quot;,
+  &quot;denied&quot;: false,
+  &quot;citations&quot;: [
+    &quot;data/pdfs/gdpr_customer_deletion.pdf&quot;
+  ],
+  &quot;model&quot;: &quot;gpt-4o-mini&quot;,
+  &quot;confidence_note&quot;: &quot;cross_encoder_top_score=8.1230&quot;
+}</code></pre>
+<h3 id="flow-diagram">Flow diagram</h3>
+<pre><code class="language-text">User: &quot;What GDPR policy applies to customer deletion?&quot;
+      │
+      ▼
+  RBAC: PASS
+  Bucket: [compliance]
+      │
+      ▼
+  Router → compliance_policy
+  No structured pulls (policy question = PDF only)
+      │
+      ▼
+  Vector: embed question → gdpr_customer_deletion.pdf chunks
+  FTS:    &quot;GDPR deletion&quot; → gdpr_customer_deletion.pdf chunks
+      │
+      ▼
+  RRF fusion → Cross-encoder rerank (top chunks only)
+      │
+      ▼
+  GPT-4o-mini:
+  &quot;Article 17, 30-day SLA, dual approval, audit trail&quot;
+      │
+      ▼
+  Sources: data/pdfs/gdpr_customer_deletion.pdf</code></pre>
+<hr>
+<h2 id="11-explainability-hallucination-controls">11. Explainability &amp; Hallucination Controls</h2>
+<h3 id="retrieval-trace-every-query">Retrieval trace (every query)</h3>
+<p>When <code>include_trace: true</code>, the API returns <code>trace_markdown</code>:</p>
+<pre><code class="language-text">- Intent:           finance_revenue
+- Allowed buckets:  finance, quarterly_reports, operations
+- Vector hits:
+  - data/pdfs/finance_q3.pdf  chunk=0  score=7.420  method=rerank
+- Structured snippets:
+  - database.quarterly_sales_sql  (sql_quarterly_sales)
+  - data/csv/quarterly_revenue.csv  (csv_quarterly_revenue)
+- Confidence: cross_encoder_top_score=7.4200</code></pre>
+<h3 id="hallucination-controls-layered-approach">Hallucination controls — layered approach</h3>
+<table><thead><tr>
+<th>Control</th>
+<th>Where</th>
+<th>Effect</th>
+</tr></thead><tbody>
+<tr>
+<td>System prompt contract</td>
+<td><code>generator.py</code></td>
+<td>LLM instructed to cite only CONTEXT blocks</td>
+</tr>
+<tr>
+<td>Temperature 0.2</td>
+<td><code>generator.py</code></td>
+<td>Reduces creative invention</td>
+</tr>
+<tr>
+<td>Low <code>top_k=6</code> chunks</td>
+<td><code>config.py</code></td>
+<td>Small focused context; less noise</td>
+</tr>
+<tr>
+<td>Cross-encoder rerank</td>
+<td><code>embeddings.py</code></td>
+<td>Eliminates low-relevance chunks before LLM sees them</td>
+</tr>
+<tr>
+<td>RBAC pre-filter</td>
+<td><code>rbac.py</code></td>
+<td>Sensitive data never reaches the LLM</td>
+</tr>
+<tr>
+<td>Citations required</td>
+<td>prompt</td>
+<td>LLM must end with Sources: listing exact URIs supplied</td>
+</tr>
+<tr>
+<td>Bucket filtering</td>
+<td><code>retriever.py</code></td>
+<td>Only permitted data silos searched per role</td>
+</tr>
+</tbody></table>
+<h3 id="confidence-indicator">Confidence indicator</h3>
+<p>The <code>confidence_note</code> field exposes the top cross-encoder score:</p>
+<ul>
+<li><strong>Score &gt; 5</strong> — strong relevance match (high confidence)</li>
+<li><strong>Score 0–5</strong> — moderate match (medium confidence)</li>
+<li><strong>Score &lt; 0</strong> — weak or no semantic match (low confidence — answer may be sparse)</li>
+</ul>
+<hr>
+<h2 id="12-project-structure-setup">12. Project Structure &amp; Setup</h2>
+<h3 id="folder-layout">Folder layout</h3>
+<pre><code class="language-text">enterprise-rag/
+│
+├── app/
+│   ├── __init__.py
+│   ├── main.py           ← FastAPI app + endpoints
+│   ├── rag_pipeline.py   ← Orchestrator
+│   ├── rbac.py           ← Policy engine
+│   ├── router.py         ← Intent classifier
+│   ├── retriever.py      ← Hybrid search + structured pulls
+│   ├── embeddings.py     ← BGE + MiniLM wrappers
+│   ├── generator.py      ← OpenAI grounded generation
+│   ├── db.py             ← SQLAlchemy engine factory
+│   └── config.py         ← Pydantic Settings
+│
+├── data/
+│   ├── pdfs/
+│   │   ├── security_policy.pdf
+│   │   ├── finance_q3.pdf
+│   │   └── gdpr_customer_deletion.pdf
+│   ├── csv/
+│   │   ├── quarterly_revenue.csv
+│   │   └── engineering_uptime.csv
+│   ├── logs/
+│   │   └── security_logs.json
+│   └── policies/
+│       └── access_policies.json
+│
+├── scripts/
+│   ├── create_dataset.py  ← Generates PDFs + CSV + JSON
+│   ├── ingest_data.py     ← Chunks + embeds + loads pgvector
+│   └── seed_pgvector.py   ← Thin wrapper
+│
+├── database/
+│   └── schema.sql
+│
+├── report/
+│   └── SUBMISSION.md      ← This file
+│
+├── diagrams/
+│   └── architecture.mmd
+│
+├── docker-compose.yml
+├── requirements.txt
+├── .env.example
+└── README.md</code></pre>
+<h3 id="dependencies">Dependencies</h3>
+<pre><code class="language-text">fastapi==0.115.6          # API framework
+uvicorn[standard]==0.34.0 # ASGI server
+sqlalchemy==2.0.36        # ORM
+psycopg[binary]==3.2.13   # PostgreSQL driver (psycopg3)
+pgvector==0.3.6           # pgvector Python adapter
+sentence-transformers==3.3.1  # BGE + MiniLM
+torch&gt;=2.2.0              # PyTorch backend
+pymupdf==1.24.14          # PDF text extraction
+openai==1.57.4            # LLM generation
+pydantic-settings==2.6.1  # Config from .env</code></pre>
+<h3 id="complete-setup-commands">Complete setup commands</h3>
+<pre><code class="language-bash"># 1. Clone / unzip project
+cd enterprise-rag
+
+# 2. Python environment
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# 3. Environment config
+cp .env.example .env
+# Edit .env and add:  OPENAI_API_KEY=sk-...
+
+# 4. Start Postgres (Docker — host port 55432 to avoid conflicts)
+docker compose up -d
+
+# 5. Apply schema (no local psql required)
+docker compose exec -T db psql -U postgres -d acmetech_rag &lt; database/schema.sql
+
+# 6. Generate synthetic data (PDFs + CSV + logs)
+python scripts/create_dataset.py
+
+# 7. Chunk, embed, and ingest into pgvector
+python scripts/ingest_data.py
+
+# 8. Start API
+uvicorn app.main:app --reload --app-dir .</code></pre>
+<h3 id="api-endpoints">API endpoints</h3>
+<table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/health</code></td>
+<td>Liveness check</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/query</code></td>
+<td>Main RAG endpoint</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/demo/scenarios</code></td>
+<td>Returns the 4 preset scenario payloads</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/docs</code></td>
+<td>Auto-generated Swagger UI</td>
+</tr>
+</tbody></table>
+<h3 id="environment-variables">Environment variables</h3>
+<pre><code class="language-bash">DATABASE_URL=postgresql://postgres:postgres@localhost:55432/acmetech_rag
+OPENAI_API_KEY=sk-your-key
+OPENAI_MODEL=gpt-4o-mini        # default</code></pre>
+<hr>
+<h2 id="13-design-decisions-limitations">13. Design Decisions &amp; Limitations</h2>
+<h3 id="decisions">Decisions</h3>
+<table><thead><tr>
+<th>Decision</th>
+<th>Rationale</th>
+</tr></thead><tbody>
+<tr>
+<td>Rule-based intent router</td>
+<td>Keeps stack minimal; no LLM cost for routing; easy to audit and extend</td>
+</tr>
+<tr>
+<td>PostgreSQL for both vectors and FTS</td>
+<td>Single database, zero additional infra; HNSW index performs well for small corpora</td>
+</tr>
+<tr>
+<td>RRF fusion before rerank</td>
+<td>Combines semantic and lexical signals without learned fusion weights</td>
+</tr>
+<tr>
+<td>Cross-encoder rerank</td>
+<td>Dramatically improves precision on the final 6 chunks shown to LLM</td>
+</tr>
+<tr>
+<td>Context-only prompt contract</td>
+<td>Single most effective hallucination control; LLM explicitly told what it cannot do</td>
+</tr>
+<tr>
+<td>RBAC at pipeline entry</td>
+<td>Security before retrieval — not post-filter — means zero data leakage</td>
+</tr>
+<tr>
+<td>Structured SQL/CSV pulls</td>
+<td>Structured data always more accurate than embedding-based retrieval for exact numbers</td>
+</tr>
+</tbody></table>
+<h3 id="honest-limitations">Honest limitations</h3>
+<table><thead><tr>
+<th>Limitation</th>
+<th>Impact</th>
+<th>Mitigation path</th>
+</tr></thead><tbody>
+<tr>
+<td>Rule-based routing</td>
+<td>Misses ambiguous queries</td>
+<td>Upgrade to LLM classifier or fine-tuned intent model</td>
+</tr>
+<tr>
+<td>Synthetic corpus is small</td>
+<td>Low retrieval competition</td>
+<td>HNSW + RRF is sufficient; add more documents to increase challenge</td>
+</tr>
+<tr>
+<td>No streaming</td>
+<td>Long responses block</td>
+<td>Add <code>stream=True</code> to OpenAI call + SSE in FastAPI</td>
+</tr>
+<tr>
+<td>API-only (no UI)</td>
+<td>Reviewer must use curl/Swagger</td>
+<td>FastAPI <code>/docs</code> is interactive; acceptable for backend submission</td>
+</tr>
+<tr>
+<td>OpenAI dependency</td>
+<td>Requires API key</td>
+<td>Swap <code>generator.py</code> for any local LLM (Ollama, vLLM)</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="summary">Summary</h2>
+<p>This submission demonstrates <strong>every core requirement</strong> of the enterprise RAG challenge in a codebase that is small enough to read fully in under an hour:</p>
+<ul>
+<li><strong>Multi-format ingestion</strong> — PDFs chunked to <code>document_chunks</code>, SQL and CSV</li>
+<p>as structured sources, JSON logs summarized on demand.</p>
+<li><strong>RBAC</strong> — 6 roles, bucket-level + salary-intent enforcement, full audit</li>
+<p>trail, no retrieval on deny.</p>
+<li><strong>Hybrid retrieval</strong> — pgvector cosine distance + PostgreSQL FTS, RRF</li>
+<p>fusion, cross-encoder rerank.</p>
+<li><strong>Grounded answers</strong> — context-only prompt, citations array, trace metadata.</li>
+<li><strong>Explainability</strong> — <code>include_trace</code> flag, per-hit scores, intent + bucket</li>
+<p>labels.</p>
+<li><strong>Four concrete scenarios</strong> — finance, unauthorized access, security</li>
+<p>incident, compliance — each exercising a different code path.</p>
+</ul>
+<p>The design philosophy: <strong>small but complete</strong>. Every component is real and production-connectable; nothing is mocked or hard-coded in the happy path.</p>
+</body>
+</html>

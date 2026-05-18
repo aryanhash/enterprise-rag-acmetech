@@ -1,0 +1,29 @@
+{
+  "company": "AcmeTech Solutions",
+  "events": [
+    {
+      "timestamp": "2026-01-01",
+      "event": "failed_login",
+      "count": 142,
+      "note": "holiday skeleton crew"
+    },
+    {
+      "timestamp": "2026-01-03",
+      "event": "failed_login",
+      "count": 281,
+      "note": "expired authentication tokens during IdP cert rotation"
+    },
+    {
+      "timestamp": "2026-01-04",
+      "event": "vpn_login",
+      "count": 883,
+      "note": "normal"
+    },
+    {
+      "timestamp": "2026-01-07",
+      "event": "failed_login",
+      "count": 310,
+      "note": "retry storms after password reset campaign"
+    }
+  ]
+}
